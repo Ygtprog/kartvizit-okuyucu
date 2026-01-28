@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kartvizit Okuyucu</title>
+    <script src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            color: white;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .main-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .camera-section {
+            text-align: center;
+        }
+
+        #video {
+            width: 100%;
+            max-width: 500px;
+            border-radius: 10px;
+            background: #000;
+            display: none;
+        }
+
+        #canvas {
+            display: none;
+        }
+
+        #preview {
+            width: 100%;
+            max-width: 500px;
+            border-radius: 10px;
+            margin: 15px auto;
+            display: none;
+        }
+
+        button {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            font-size: 16px;
+            cursor: pointer;
+            margin: 10px 5px;
+            transition: transform 0.2s, box-shadow 0.2s;
+            font-weight: 600;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+        }
+
+        input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+            transition: border-color 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        #status {
+            margin: 15px 0;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: 600;
+            display: none;
+        }
+
+        #status.processing {
+            background: #fff3cd;
+            color: #856404;
+            display: block;
+        }
+
+        #status.success {
+            background: #d4edda;
+            color: #155724;
+            display: block;
+        }
+
+        #status.error {
+            background: #f8d7da;
+            color: #721c24;
+            display: block;
+        }
+
+        .contacts-list {
+            max-height: 600px;
+            overflow-y: auto;
+        }
+
+        .contact-card {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border-left: 4px solid #667eea;
+            position: relative;
+        }
+
+        .contact-card h3 {
+            color: #667eea;
+            margin-bottom: 10px;
+        }
+
+        .contact-info {
+            display: grid;
+            gap: 8px;
+            font-size: 14px;
+            color: #555;
+        }
+
+        .contact-info div {
+            display: flex;
+            align-items: center;
+        }
+
+        .contact-info strong {
+            min-width: 80px;
+            color: #333;
+        }
+
+        .delete-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #dc3545;
+            padding: 6px 15px;
+            font-size: 12px;
+        }
+
+        .delete-btn:hover {
+            background: #c82333;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #999;
+            padding: 40px;
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 15px;
+            opacity: 0.3;
+        }
+
+        h2 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+        }
+
+        .file-input-wrapper {
+            position: relative;
+            margin: 10px 0;
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        .file-input-label {
+            display: inline-block;
+            background: #28a745;
+            color: white;
+            padding: 12px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .file-input-label:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+        }
+
+        .progress-bar {
+            width: 100%;
+            height: 6px;
+            background: #e0e0e0;
+            border-radius: 3px;
+            overflow: hidden;
+            margin: 10px 0;
+            display: none;
+        }
+
+        .progress-bar-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #667eea 0%, #764ba2 100%);
+            width: 0%;
+            transition: width 0.3s;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📇 Kartvizit Okuyucu</h1>
+        
+        <div class="main-grid">
+            <div class="card camera-section">
+                <h2>📸 Kartvizit Tara</h2>
+                <video id="video" autoplay playsinline></video>
+                <canvas id="canvas"></canvas>
+                <img id="preview" alt="Önizleme">
+                
+                <div>
+                    <button id="startCamera">Kamerayı Başlat</button>
+                    <div class="file-input-wrapper">
+                        <input type="file" id="fileInput" accept="image/*" capture="environment">
+                        <label for="fileInput" class="file-input-label">Dosyadan Yükle</label>
+                    </div>
+                    <button id="captureBtn" style="display:none;">Fotoğraf Çek</button>
+                    <button id="processBtn" style="display:none;">Metni Oku</button>
+                    <button id="retakeBtn" style="display:none;">Yeniden Çek</button>
+                </div>
+
+                <div class="progress-bar" id="progressBar">
+                    <div class="progress-bar-fill" id="progressBarFill"></div>
+                </div>
+                
+                <div id="status"></div>
+
+                <div class="form-group">
+                    <label for="name">İsim Soyisim</label>
+                    <input type="text" id="name" placeholder="Otomatik doldurulacak">
+                </div>
+                
+                <div class="form-group">
+                    <label for="phone">Telefon</label>
+                    <input type="tel" id="phone" placeholder="Otomatik doldurulacak">
+                </div>
+                
+                <div class="form-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" placeholder="Otomatik doldurulacak">
+                </div>
+                
+                <div class="form-group">
+                    <label for="company">Şirket</label>
+                    <input type="text" id="company" placeholder="Otomatik doldurulacak">
+                </div>
+                
+                <div class="form-group">
+                    <label for="position">Pozisyon</label>
+                    <input type="text" id="position" placeholder="Otomatik doldurulacak">
+                </div>
+                
+                <button id="saveBtn">💾 Kaydet</button>
+            </div>
+
+            <div class="card">
+                <h2>📋 Kayıtlı Kartvizitler (<span id="contactCount">0</span>)</h2>
+                <div class="contacts-list" id="contactsList">
+                    <div class="empty-state">
+                        <svg fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/>
+                            <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/>
+                        </svg>
+                        <p>Henüz kayıtlı kartvizit yok</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const video = document.getElementById('video');
+        const canvas = document.getElementById('canvas');
+        const preview = document.getElementById('preview');
+        const startCameraBtn = document.getElementById('startCamera');
+        const captureBtn = document.getElementById('captureBtn');
+        const processBtn = document.getElementById('processBtn');
+        const retakeBtn = document.getElementById('retakeBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const status = document.getElementById('status');
+        const fileInput = document.getElementById('fileInput');
+        const progressBar = document.getElementById('progressBar');
+        const progressBarFill = document.getElementById('progressBarFill');
+
+        let stream = null;
+        let contacts = JSON.parse(localStorage.getItem('contacts') || '[]');
+
+        // Kamera başlat
+        startCameraBtn.addEventListener('click', async () => {
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({ 
+                    video: { facingMode: 'environment' } 
+                });
+                video.srcObject = stream;
+                video.style.display = 'block';
+                startCameraBtn.style.display = 'none';
+                captureBtn.style.display = 'inline-block';
+                preview.style.display = 'none';
+                processBtn.style.display = 'none';
+                retakeBtn.style.display = 'none';
+            } catch (err) {
+                showStatus('Kamera erişimi reddedildi: ' + err.message, 'error');
+            }
+        });
+
+        // Dosyadan yükle
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    preview.src = event.target.result;
+                    preview.style.display = 'block';
+                    video.style.display = 'none';
+                    processBtn.style.display = 'inline-block';
+                    retakeBtn.style.display = 'inline-block';
+                    captureBtn.style.display = 'none';
+                    startCameraBtn.style.display = 'none';
+                    
+                    if (stream) {
+                        stream.getTracks().forEach(track => track.stop());
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Fotoğraf çek
+        captureBtn.addEventListener('click', () => {
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0);
+            preview.src = canvas.toDataURL('image/jpeg');
+            preview.style.display = 'block';
+            video.style.display = 'none';
+            captureBtn.style.display = 'none';
+            processBtn.style.display = 'inline-block';
+            retakeBtn.style.display = 'inline-block';
+            
+            if (stream) {
+                stream.getTracks().forEach(track => track.stop());
+            }
+        });
+
+        // Yeniden çek
+        retakeBtn.addEventListener('click', () => {
+            preview.style.display = 'none';
+            processBtn.style.display = 'none';
+            retakeBtn.style.display = 'none';
+            startCameraBtn.style.display = 'inline-block';
+            clearForm();
+        });
+
+        // OCR ile metni oku
+        processBtn.addEventListener('click', async () => {
+            showStatus('Kartvizit okunuyor...', 'processing');
+            processBtn.disabled = true;
+            progressBar.style.display = 'block';
+
+            try {
+                const result = await Tesseract.recognize(
+                    preview.src,
+                    'tur+eng',
+                    {
+                        logger: m => {
+                            if (m.status === 'recognizing text') {
+                                progressBarFill.style.width = (m.progress * 100) + '%';
+                            }
+                        }
+                    }
+                );
+
+                const text = result.data.text;
+                parseBusinessCard(text);
+                showStatus('Kartvizit başarıyla okundu!', 'success');
+                progressBar.style.display = 'none';
+                progressBarFill.style.width = '0%';
+            } catch (err) {
+                showStatus('Okuma hatası: ' + err.message, 'error');
+                progressBar.style.display = 'none';
+            } finally {
+                processBtn.disabled = false;
+            }
+        });
+
+        // Kartvizit metnini analiz et
+        function parseBusinessCard(text) {
+            const lines = text.split('\n').filter(line => line.trim());
+            
+            // Email bul
+            const emailRegex = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+            const emails = text.match(emailRegex);
+            if (emails && emails.length > 0) {
+                document.getElementById('email').value = emails[0];
+            }
+
+            // Telefon bul (Türkiye formatları)
+            const phoneRegex = /(\+90|0)?[\s]?[(]?[0-9]{3}[)]?[\s]?[0-9]{3}[\s]?[0-9]{2}[\s]?[0-9]{2}/g;
+            const phones = text.match(phoneRegex);
+            if (phones && phones.length > 0) {
+                document.getElementById('phone').value = phones[0].replace(/\s+/g, ' ').trim();
+            }
+
+            // İsim genellikle ilk satırda
+            if (lines.length > 0) {
+                const firstLine = lines[0].trim();
+                if (firstLine.length > 2 && !emailRegex.test(firstLine) && !phoneRegex.test(firstLine)) {
+                    document.getElementById('name').value = firstLine;
+                }
+            }
+
+            // Şirket ve pozisyon için anahtar kelimeler
+            const companyKeywords = ['ltd', 'şti', 'a.ş', 'inc', 'corp', 'company', 'şirket'];
+            const positionKeywords = ['müdür', 'director', 'manager', 'ceo', 'cto', 'founder', 'uzman'];
+
+            for (let line of lines) {
+                const lowerLine = line.toLowerCase();
+                
+                if (!document.getElementById('company').value) {
+                    if (companyKeywords.some(keyword => lowerLine.includes(keyword))) {
+                        document.getElementById('company').value = line.trim();
+                    }
+                }
+
+                if (!document.getElementById('position').value) {
+                    if (positionKeywords.some(keyword => lowerLine.includes(keyword))) {
+                        document.getElementById('position').value = line.trim();
+                    }
+                }
+            }
+        }
+
+        // Kaydet
+        saveBtn.addEventListener('click', () => {
+            const contact = {
+                id: Date.now(),
+                name: document.getElementById('name').value,
+                phone: document.getElementById('phone').value,
+                email: document.getElementById('email').value,
+                company: document.getElementById('company').value,
+                position: document.getElementById('position').value,
+                date: new Date().toLocaleDateString('tr-TR')
+            };
+
+            if (!contact.name && !contact.phone && !contact.email) {
+                showStatus('Lütfen en az bir bilgi girin', 'error');
+                return;
+            }
+
+            contacts.push(contact);
+            localStorage.setItem('contacts', JSON.stringify(contacts));
+            renderContacts();
+            clearForm();
+            showStatus('Kartvizit kaydedildi!', 'success');
+            
+            // Reset camera
+            preview.style.display = 'none';
+            processBtn.style.display = 'none';
+            retakeBtn.style.display = 'none';
+            startCameraBtn.style.display = 'inline-block';
+        });
+
+        // Form temizle
+        function clearForm() {
+            document.getElementById('name').value = '';
+            document.getElementById('phone').value = '';
+            document.getElementById('email').value = '';
+            document.getElementById('company').value = '';
+            document.getElementById('position').value = '';
+        }
+
+        // Durum göster
+        function showStatus(message, type) {
+            status.textContent = message;
+            status.className = type;
+            setTimeout(() => {
+                status.className = '';
+                status.style.display = 'none';
+            }, 5000);
+        }
+
+        // Kişileri listele
+        function renderContacts() {
+            const list = document.getElementById('contactsList');
+            document.getElementById('contactCount').textContent = contacts.length;
+
+            if (contacts.length === 0) {
+                list.innerHTML = `
+                    <div class="empty-state">
+                        <svg fill="currentColor" viewBox="0 0 20 20">
+                            <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z"/>
+                            <path fill-rule="evenodd" d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z" clip-rule="evenodd"/>
+                        </svg>
+                        <p>Henüz kayıtlı kartvizit yok</p>
+                    </div>
+                `;
+                return;
+            }
+
+            list.innerHTML = contacts.map(contact => `
+                <div class="contact-card">
+                    <button class="delete-btn" onclick="deleteContact(${contact.id})">Sil</button>
+                    <h3>${contact.name || 'İsimsiz'}</h3>
+                    <div class="contact-info">
+                        ${contact.phone ? `<div><strong>📞 Telefon:</strong> ${contact.phone}</div>` : ''}
+                        ${contact.email ? `<div><strong>✉️ Email:</strong> ${contact.email}</div>` : ''}
+                        ${contact.company ? `<div><strong>🏢 Şirket:</strong> ${contact.company}</div>` : ''}
+                        ${contact.position ? `<div><strong>💼 Pozisyon:</strong> ${contact.position}</div>` : ''}
+                        <div><strong>📅 Tarih:</strong> ${contact.date}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // Kişi sil
+        window.deleteContact = (id) => {
+            if (confirm('Bu kartviziti silmek istediğinize emin misiniz?')) {
+                contacts = contacts.filter(c => c.id !== id);
+                localStorage.setItem('contacts', JSON.stringify(contacts));
+                renderContacts();
+                showStatus('Kartvizit silindi', 'success');
+            }
+        };
+
+        // Sayfa yüklendiğinde kişileri göster
+        renderContacts();
+    </script>
+</body>
+</html>
